@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Token Tracker Link",
+  "version": "1.2",
+  "description": "Reads your claude.ai plan usage and the cost of your Cowork runs, and sends the numbers to the Token Tracker on this Mac. No chats, prompts, cookies or passwords are sent.",
+  "permissions": [
+    "alarms",
+    "cookies",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://claude.ai/*",
+    "http://localhost:8765/*",
+    "http://127.0.0.1:8765/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Tracker</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#fbfbfa; --tile:#f0efeb; --line:#e6e4de; --text:#0b0b0b; --text-2:#5a5955; --muted:#93928c;
+  --good:#1f8a3b; --warn:#d9730d;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#6250d6; --s7:#4aa3b8; --s8:#a3a29c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#1a1a19; --tile:#242422; --line:#2f2f2c; --text:#f0efec; --text-2:#b5b4ad; --muted:#85847e;
+    --good:#34c759; --warn:#ff9f0a;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#9085e9; --s7:#4aa3b8; --s8:#6b6a65;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#1a1a19; --tile:#242422; --line:#2f2f2c; --text:#f0efec; --text-2:#b5b4ad; --muted:#85847e;
+  --good:#34c759; --warn:#ff9f0a;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#9085e9; --s7:#4aa3b8; --s8:#6b6a65;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:32px 24px 60px}
+html.mini .wrap{padding:18px 16px 20px}
+b{font-weight:600}
+.sub{color:var(--muted);font-size:12px}
+.empty{color:var(--muted);font-size:13px;padding:16px 2px}
+
+/* head: ring + product tiles */
+.head{display:flex;align-items:center;gap:18px}
+.head svg{flex:none}
+.head .ttl{font-size:16px;font-weight:600}
+.head .s{font-size:12.5px;color:var(--text-2);margin-top:1px}
+.head .lv{font-size:11.5px;color:var(--good);margin-top:5px}
+.head .lv.stale{color:var(--warn)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:8px;margin:18px 0 22px}
+.tile{background:var(--tile);border-radius:10px;padding:9px 11px}
+.tile small{display:block;font-size:11.5px;color:var(--text-2)}
+.tile b{font-size:18px;font-variant-numeric:tabular-nums}
+.tile em{font-style:normal;font-size:11.5px;color:var(--muted);margin-left:4px}
+
+/* range + filter */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.bar{display:flex;align-items:center;gap:8px;margin:0 0 18px}
+.bar:empty, .bar:has(#filters:empty){display:none}
+.head .wk{font-size:11.5px;color:var(--muted);margin-top:3px}
+.tiles .tile em{display:block;margin:1px 0 0}
+.mfh .pc{font-size:11.5px;font-weight:400;color:var(--muted);margin-left:7px}
+.mch .c small{display:block;font-size:10.5px;color:var(--muted);text-align:right}
+.seg{display:inline-flex;gap:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;cursor:pointer}
+.seg button.on{background:var(--tile);color:var(--text);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--tile);border-radius:6px;padding:2px 4px 2px 8px;font-size:12px;color:var(--text-2)}
+.chip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1}
+
+/* sections and folders: quiet list */
+#tree{display:grid;gap:24px}
+.sh{display:flex;align-items:baseline;gap:8px;margin:0 2px 4px}
+.sh h3{margin:0;font-size:15px;font-weight:600}
+.sh .p{font-size:12px;color:var(--muted)}
+.sh .t{margin-left:auto;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.note{border-top:1px solid var(--line);padding:10px 2px;font-size:12.5px;color:var(--text-2);line-height:1.5}
+.note a{color:var(--text)} .note code{font-size:11.5px;background:var(--tile);padding:1px 5px;border-radius:4px}
+.note .big{font-size:18px;font-weight:600;color:var(--text);margin-right:6px}
+.mf{border-top:1px solid var(--line)}
+.mfh{display:flex;align-items:center;gap:9px;padding:10px 2px;cursor:pointer}
+.mfh .chev{width:12px;color:var(--muted);font-size:10px;transition:transform .15s}
+.mf.open .mfh .chev{transform:rotate(90deg)}
+.mfh .nm{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mf.open .mfh .nm{font-weight:600}
+.mfh .n{font-size:11.5px;color:var(--muted)}
+.mfh .c{font-size:13.5px;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.mchats{padding:0 2px 10px 21px;display:grid;gap:2px}
+.mch{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:start;padding:5px 6px;margin:0 -6px;border-radius:7px;cursor:pointer}
+.mch:hover{background:var(--tile)}
+.mch .d{width:6px;height:6px;border-radius:50%;margin-top:6px;background:var(--line)}
+.mch .d.on{background:var(--good)}
+.mch .t{font-size:12.5px;line-height:1.35}
+.mch .f{font-size:11px;color:var(--muted);margin-top:2px}
+.mch .f .w{color:var(--warn)}
+.mch .m{font-size:10.5px;color:var(--text-2);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:5px;white-space:nowrap}
+.mch .c{font-size:12.5px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.mmore{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12px;padding:4px 0;cursor:pointer;text-align:left}
+.mdetail{padding:4px 0 10px 16px}
+.mdetail .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:3px 14px;font-size:11.5px;margin:2px 0 6px;color:var(--muted)}
+.mdetail .facts b{color:var(--text)}
+.spark{width:100%;height:44px;display:block}
+
+/* more details */
+.morebtn{display:flex;align-items:center;gap:8px;width:100%;margin:30px 0 0;padding:12px 2px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.morebtn .chev{font-size:10px;color:var(--muted);transition:transform .15s}
+.morebtn.open .chev{transform:rotate(90deg)}
+#details{display:none;padding-top:8px}
+#details.open{display:block}
+.dl{font-size:11.5px;color:var(--muted);margin:22px 2px 8px}
+.dl:first-child{margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.kpi{background:var(--tile);border-radius:10px;padding:10px 12px}
+.kpi .l{font-size:11.5px;color:var(--text-2)}
+.kpi .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px}
+.kpi .s{font-size:11px;color:var(--muted);margin-top:2px}
+.meter{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:7px}
+.meter i{display:block;height:100%;background:var(--text);border-radius:2px}
+.meter i.hi{background:var(--warn)}
+.up{color:var(--warn)} .down{color:var(--good)}
+#chart{width:100%;height:200px;position:relative}
+#chart svg{display:block;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;color:var(--text-2)}
+.legend span{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.legend i{width:8px;height:8px;border-radius:50%}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgb(0 0 0/.14);padding:8px 10px;font-size:12px;min-width:160px;z-index:5;display:none}
+.tip .t{font-weight:600;margin-bottom:4px}
+.tip .r{display:flex;gap:8px;justify-content:space-between}
+.tip .r span{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.tip .r i{width:7px;height:7px;border-radius:50%}
+.insights{list-style:none;margin:0;padding:0}
+.insights li{display:flex;gap:9px;font-size:12.5px;padding:7px 2px;border-top:1px solid var(--line);color:var(--text)}
+.insights li:last-child{border-bottom:1px solid var(--line)}
+.insights .ic{flex:none;width:6px;height:6px;border-radius:50%;margin-top:7px;background:var(--muted)}
+.insights .ic.warn{background:var(--warn)} .insights .ic.good{background:var(--good)}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 22px}
+.row{padding:6px 2px;border-top:1px solid var(--line);cursor:pointer}
+.row:hover .n{color:var(--text)}
+.row .top{display:flex;gap:8px;font-size:12.5px}
+.row .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
+.row.sel .n{color:var(--text);font-weight:600}
+.row .c{font-variant-numeric:tabular-nums}
+.row .b{height:3px;background:var(--line);border-radius:2px;margin-top:5px;overflow:hidden}
+.row .b i{display:block;height:100%;background:var(--text-2);border-radius:2px}
+.foot{color:var(--muted);font-size:11.5px;margin-top:22px;line-height:1.6}
+.btn{font:inherit;font-size:12px;background:var(--tile);color:var(--text);border:0;border-radius:6px;padding:5px 10px;cursor:pointer;margin-top:8px}
+</style>
+<script>if (new URLSearchParams(location.search).has('mini')) document.documentElement.classList.add('mini');</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div id="head"></div>
+    <div class="seg" id="range">
+      <button data-r="24h">24h</button><button data-r="7d">7d</button><button data-r="30d">30d</button><button data-r="90d">90d</button><button data-r="all">All</button>
+    </div>
+  </div>
+  <div id="tilesbox"></div>
+  <div class="bar"><span id="filters"></span></div>
+  <main id="tree"></main>
+
+  <button class="morebtn" id="morebtn"><span class="chev">▶</span>More details</button>
+  <div id="details">
+    <div class="dl" id="planl">Plan</div>
+    <div class="grid" id="plan"></div>
+    <div class="dl">Totals</div>
+    <div class="grid" id="kpis"></div>
+    <div class="dl">Spend over time by folder</div>
+    <div id="chart"><div class="tip" id="tip"></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="dl">What's driving it</div>
+    <ul class="insights" id="insights"></ul>
+    <div class="lists" style="margin-top:22px">
+      <div><div class="dl" style="margin-top:0">By folder · click to filter</div><div id="folders"></div></div>
+      <div><div class="dl" style="margin-top:0">By product</div><div id="products"></div></div>
+      <div><div class="dl" style="margin-top:0">By model</div><div id="models"></div></div>
+    </div>
+    <div class="foot">
+      Dollars = what these tokens would cost at Anthropic API prices, which is how extra usage is billed once the weekly limit is full. It is not your subscription bill.
+      Tokens include cache reads (re-reading chat history), which are cheap per token but huge in volume. Data refreshes from files on this Mac; nothing is uploaded.
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file" accept=".zip,.json" hidden>
+<script>
+const $ = s => document.querySelector(s);
+function localGet(k){ try { return localStorage.getItem('tt.'+k) } catch(e){ return null } }
+function localSet(k,v){ try { localStorage.setItem('tt.'+k, v) } catch(e){} }
+const state = { range: localGet('range') || '7d', folder: null, data: null, hidden: new Set(),
+  open: new Set(JSON.parse(localGet('open') || '[]')), all: new Set(), openChat: null, more: localGet('more') === '1' };
+const SERIES = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+const colorOf = {}; let nextColor = 0;
+function folderColor(name){
+  if (name === 'All other folders') return 'var(--s8)';
+  if (!colorOf[name]) { colorOf[name] = SERIES[Math.min(nextColor, 6)]; nextColor++; }
+  return `var(${colorOf[name]})`;
+}
+const money = x => x >= 1000 ? '$' + Math.round(x).toLocaleString() : x >= 100 ? '$' + x.toFixed(0) : x >= 1 ? '$' + x.toFixed(2) : x > 0 ? '$' + x.toFixed(3) : '$0';
+const num = x => x >= 1e9 ? (x/1e9).toFixed(1)+'B' : x >= 1e6 ? (x/1e6).toFixed(1)+'M' : x >= 1e3 ? (x/1e3).toFixed(0)+'K' : String(Math.round(x));
+const ago = ts => { const s = Date.now()/1000 - ts; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s/60)+'m ago'; if (s < 86400) return Math.round(s/3600)+'h ago'; return Math.round(s/86400)+'d ago'; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RANGE_NAME = {'24h':'last 24 hours','7d':'last 7 days','30d':'last 30 days','90d':'last 90 days','all':'all time'};
+const isToday = ts => ts && new Date(ts*1000).toDateString() === new Date().toDateString();
+const daysText = s => s.spanDays ? `${s.activeDays}/${s.spanDays} day${s.spanDays === 1 ? '' : 's'}` : '';
+
+document.querySelectorAll('#range button').forEach(b => {
+  b.classList.toggle('on', b.dataset.r === state.range);
+  b.onclick = () => { state.range = b.dataset.r; localSet('range', state.range); document.querySelectorAll('#range button').forEach(x => x.classList.toggle('on', x === b)); load(); };
+});
+function setMore(on){
+  state.more = on; localSet('more', on ? '1' : '0');
+  $('#morebtn').classList.toggle('open', on); $('#details').classList.toggle('open', on);
+  if (on && state.data) renderChart();
+}
+$('#morebtn').onclick = () => setMore(!state.more);
+setMore(state.more);
+
+async function load(){
+  const p = new URLSearchParams({ range: state.range });
+  if (state.folder) p.set('folder', state.folder);
+  try {
+    const r = await fetch('/api/data?' + p);
+    state.data = await r.json();
+    render();
+  } catch(e) {
+    $('#head').innerHTML = '<div class="empty">The tracker isn’t running. Open the Token Tracker app, or run python3 tracker.py.</div>';
+  }
+}
+
+function render(){
+  renderHead(); renderTree(); renderFilters();
+  renderPlan(); renderKpis(); renderInsights();
+  const d = state.data;
+  renderRows('#folders', d.byFolder, 'folder'); renderRows('#products', d.byProduct, 'product'); renderRows('#models', d.byModel, 'model');
+  if (state.more) renderChart();
+}
+
+// ---- head: weekly ring + live split by product ----
+function ring(pct){
+  const r = 31, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct || 0));
+  const col = p >= 70 ? 'var(--warn)' : 'var(--text)';
+  return `<svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true">
+    <circle cx="40" cy="40" r="${r}" fill="none" stroke="var(--tile)" stroke-width="7"/>
+    <circle cx="40" cy="40" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"
+      stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/>
+    <text x="40" y="46" text-anchor="middle" font-size="18" font-weight="600" fill="var(--text)">${pct == null ? '–' : Math.round(pct) + '%'}</text></svg>`;
+}
+const RANGE_SHORT = {'24h':'24 hours','7d':'7 days','30d':'30 days','90d':'90 days','all':'all time'};
+function productTotals(){
+  const t = {}; for (const p of state.data.byProduct) t[p.name] = p.cost;
+  return t;
+}
+function renderHead(){
+  const d = state.data, ps = d.productShare;
+  const resets = ps && ps.resetsAt ? new Date(ps.resetsAt).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}) : '';
+  const stale = !ps || Date.now()/1000 - ps.at > 300;
+  const live = !ps ? 'Chrome link not set up (see the README)' : stale ? 'Not updating · ' + ago(ps.at) + ' (is Chrome open?)' : 'Live · ' + ago(ps.at);
+  const wk = ps ? 'This week on claude.ai: ' + ps.rows.filter(r => r.key !== 'other' || r.percent).map(r => `${r.name === 'Claude Code' ? 'Code' : r.name} ${r.percent}%`).join(' · ') : '';
+  $('#head').innerHTML = `<div class="head">${ring(ps && ps.weekly)}<div><div class="ttl">Weekly limit</div>
+      <div class="s">${resets ? 'Resets ' + resets : 'Waiting for claude.ai'}</div><div class="lv ${stale ? 'stale' : ''}">● ${live}</div></div></div>`;
+  // share of spend in the chosen period, per section
+  const t = productTotals(), total = Object.values(t).reduce((a, b) => a + b, 0) || 1;
+  const tile = (key, label) => `<div class="tile"><small>${label}</small><b>${Math.round((t[key] || 0) / total * 100)}%</b><em>${money(t[key] || 0)}</em></div>`;
+  $('#tilesbox').innerHTML = `<div class="tiles">${SECTIONS.map(([k, l]) => tile(k, l === 'Scheduled tasks' ? 'Scheduled' : l)).join('')}</div>`;
+}
+const MINI = document.documentElement.classList.contains('mini');
+
+// ---- sections: Code, Scheduled tasks, Cowork, Chats, API ----
+const SECTIONS = [
+  ['Claude Code', 'Code'],
+  ['Scheduled tasks', 'Scheduled tasks'],
+  ['Cowork', 'Cowork'],
+  ['claude.ai chats', 'Chats'],
+  ['API', 'API'],
+];
+function shareFor(key){
+  const ps = state.data.productShare; if (!ps) return null;
+  return ps.rows.find(r => r.sections.includes(key)) || null;
+}
+function chatRow(s, folderCost){
+  const unit = s.unit || 'run';
+  const facts = s.runs ? [`${s.runs.toLocaleString()} ${unit}${s.runs === 1 ? '' : 's'}`, s.runs > 1 ? `${money(s.cost / s.runs)} per ${unit}` : ''] :
+    [s.prompts != null ? `${s.prompts.toLocaleString()} prompt${s.prompts === 1 ? '' : 's'}` : '', `${s.msgs.toLocaleString()} call${s.msgs === 1 ? '' : 's'}`, daysText(s)];
+  if (s.peakCtx > 400000) facts.push('<span class="w">huge context</span>');
+  if (s.cost && s.subCost / s.cost > .25) facts.push(`${Math.round(s.subCost / s.cost * 100)}% subagents`);
+  if (s.fastCost > 0.01) facts.push('<span class="w">fast mode</span>');
+  if (s.estimated) facts.push('estimate');
+  return `<div class="mch" data-id="${esc(s.id)}"><span class="d ${isToday(s.lastEver || s.last) ? 'on' : ''}" title="${isToday(s.lastEver || s.last) ? 'Used today' : ''}"></span>
+    <div><div class="t">${esc(s.title)}${s.mainModel ? `<span class="m">${esc(s.mainModel)}</span>` : ''}</div><div class="f">${facts.filter(Boolean).join(' · ')}</div></div>
+    <span class="c">${money(s.cost)}${folderCost ? `<small>${Math.round(s.cost / folderCost * 100)}%</small>` : ''}</span></div>` + (state.openChat === s.id ? `<div class="mdetail" id="tdetail-${esc(s.id)}"><div class="sub">Loading…</div></div>` : '');
+}
+function renderTree(){
+  const d = state.data, el = $('#tree');
+  const tree = {};
+  for (const s of d.sessions) ((tree[s.product] ||= {})[s.folder] ||= []).push(s);
+  for (const f of d.byFolder) if (f.name.startsWith('API · ')) (tree['API'] ||= {})[f.name.slice(6)] = { apiCost: f.cost };
+  const folderCost = list => Array.isArray(list) ? list.reduce((a, s) => a + s.cost, 0) : list.apiCost;
+  let html = '';
+  for (const [key, label] of SECTIONS) {
+    const folders = Object.entries(tree[key] || {}).map(([name, list]) => ({ name, list, cost: folderCost(list) })).sort((a, b) => b.cost - a.cost);
+    const secCost = folders.reduce((a, f) => a + f.cost, 0);
+    const pt = productTotals(), grand = Object.values(pt).reduce((a, b) => a + b, 0) || 1;
+    const secPct = Math.round(secCost / grand * 100);
+    if (key === 'API' && !folders.length) for (const t of (d.apiTools || [])) folders.push({ name: t, list: { apiCost: 0 }, cost: 0, idle: true });
+    const linked = key === 'Cowork' ? d.links && d.links.cowork : key === 'claude.ai chats' ? d.links && d.links.chats : true;
+    const total = folders.length ? money(secCost) : '';
+    html += `<section><div class="sh"><h3>${label}</h3>${folders.length ? `<span class="p">${secPct}%</span>` : ''}<span class="t">${total}</span></div>`;
+    if (!folders.length) {
+      const note = !linked ? 'Waiting for the Chrome link to send these. Reload Token Tracker Link in Chrome once.'
+        : `Nothing in the ${RANGE_NAME[state.range]}.`;
+      html += `<div class="note">${note}</div></section>`; continue;
+    }
+    for (const f of folders) {
+      const fid = key + '|' + f.name, open = state.open.has(fid), isApi = !Array.isArray(f.list);
+      html += `<div class="mf ${open ? 'open' : ''}" data-fid="${esc(fid)}"><div class="mfh"><span class="chev">${isApi ? '' : '▶'}</span><span class="nm">${esc(f.name)}${f.idle ? '' : `<span class="pc">${Math.round(f.cost / grand * 100)}%</span>`}</span><span class="n">${f.idle ? 'no requests yet' : isApi ? '' : f.list.length}</span><span class="c">${f.idle ? '–' : money(f.cost)}</span></div>`;
+      if (!isApi && open) {
+        const chats = f.list.slice().sort((a, b) => b.cost - a.cost);
+        const shown = state.all.has(fid) ? chats : chats.slice(0, 10);
+        html += '<div class="mchats">' + shown.map(c => chatRow(c, f.cost)).join('') + (chats.length > shown.length ? `<button class="mmore" data-fid="${esc(fid)}">Show all ${chats.length}</button>` : '') + '</div>';
+      }
+      html += '</div>';
+    }
+    html += '</section>';
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('.mfh').forEach(h => h.onclick = () => {
+    const fid = h.parentElement.dataset.fid;
+    state.open.has(fid) ? state.open.delete(fid) : state.open.add(fid);
+    localSet('open', JSON.stringify([...state.open])); renderTree();
+  });
+  el.querySelectorAll('.mmore').forEach(b => b.onclick = () => { state.all.add(b.dataset.fid); renderTree(); });
+  el.querySelectorAll('.mch').forEach(c => c.onclick = () => { state.openChat = state.openChat === c.dataset.id ? null : c.dataset.id; renderTree(); });
+  if (state.openChat) {
+    const s = d.sessions.find(x => x.id === state.openChat), cell = document.getElementById('tdetail-' + state.openChat);
+    if (s && cell) loadDetail(state.openChat, s, cell);
+  }
+}
+
+function renderFilters(){
+  $('#filters').innerHTML = state.folder ? `<span class="chip">${esc(state.folder)} <button id="clrf" title="Show all folders">×</button></span>` : '';
+  if (state.folder) $('#clrf').onclick = () => { state.folder = null; load(); };
+}
+
+// ---- more details ----
+function renderPlan(){
+  const p = state.data.plan || {};
+  let s = p.snapshot;
+  if (p.live && p.live.usage) {
+    const u = p.live.usage, lim = u.limits || [];
+    const label = l => l.kind === 'weekly_all' ? 'Weekly · all models' : l.kind === 'weekly_scoped' ? 'Weekly · ' + ((l.scope && l.scope.model && l.scope.model.display_name) || 'scoped') : l.kind === 'five_hour' || l.group === 'session' ? '5-hour limit' : l.kind;
+    const ex = u.extra_usage;
+    s = { at: p.live.at, plan: (p.snapshot && p.snapshot.plan) || '', windows: lim.map(l => ({ label: label(l), percentUsed: l.percent, resetsAt: l.resets_at })),
+          extraUsage: ex ? { enabled: ex.is_enabled, percentUsed: Math.round(ex.utilization || 0), spent: ((ex.used_credits || 0) / 100).toFixed(2), monthlyLimit: ((ex.monthly_limit || 0) / 100).toFixed(2) } : null };
+  }
+  if (!s) { $('#plan').style.display = $('#planl').style.display = 'none'; return; }
+  const meter = pct => `<div class="meter"><i class="${pct >= 70 ? 'hi' : ''}" style="width:${Math.min(pct, 100)}%"></i></div>`;
+  const cells = (s.windows || []).map(x => `<div class="kpi"><div class="l">${esc(x.label)}</div><div class="v">${x.percentUsed}%</div>${meter(x.percentUsed)}<div class="s">${x.resetsAt ? 'Resets ' + new Date(x.resetsAt).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}) : '&nbsp;'}</div></div>`);
+  if (s.extraUsage && !s.extraUsage.enabled) cells.push(`<div class="kpi"><div class="l">Extra usage</div><div class="v">Off</div><div class="s">Usage stops at the weekly limit</div></div>`);
+  else if (s.extraUsage) { const e = s.extraUsage; cells.push(`<div class="kpi"><div class="l">Extra usage this month</div><div class="v">€${e.spent}<span class="sub"> / €${e.monthlyLimit}</span></div>${meter(e.percentUsed)}<div class="s">Billed per token past the limit</div></div>`); }
+  $('#plan').innerHTML = cells.join('');
+  $('#planl').textContent = `${s.plan ? s.plan + ' plan' : 'Plan'} · ${p.live ? 'live, ' : ''}updated ${ago(s.at)}`;
+}
+
+function renderKpis(){
+  const d = state.data, t = d.tokens;
+  const days = {'24h':1,'7d':7,'30d':30,'90d':90}[state.range];
+  let delta = days ? money(d.total / days) + ' per day' : '';
+  if (d.prevTotal) { const ch = (d.total - d.prevTotal) / d.prevTotal * 100; delta = `<span class="${ch > 0 ? 'up' : 'down'}">${ch > 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(0)}%</span> vs the period before`; }
+  $('#kpis').innerHTML = [
+    ['Spend · ' + RANGE_NAME[state.range], money(d.total), delta],
+    ['Per day', days ? money(d.total / days) : '—', 'average'],
+    ['Tokens processed', num(t.in + t.out + t.cr + t.cw), `${num(t.out)} written · ${num(t.cr)} re-reads`],
+    ['Chats', d.sessionCount.toLocaleString(), `${d.messages.toLocaleString()} model calls`],
+    ['Hidden helpers', money(d.subagentCost + d.scheduledCost), `${money(d.subagentCost)} subagents · ${money(d.scheduledCost)} scheduled`],
+  ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+}
+
+function renderInsights(){
+  const ins = state.data.insights;
+  $('#insights').innerHTML = ins.length ? ins.map(i => `<li><span class="ic ${i.tone}"></span><span>${esc(i.text)}</span></li>`).join('') : '<li class="sub">Nothing unusual in this period.</li>';
+}
+
+function renderRows(sel, items, kind){
+  const el = $(sel);
+  if (!items.length) { el.innerHTML = '<div class="empty">No usage</div>'; return; }
+  const max = items[0].cost || 1;
+  el.innerHTML = items.slice(0, 10).map(it => `<div class="row ${kind === 'folder' && state.folder === it.name ? 'sel' : ''}" data-n="${esc(it.name)}">
+    <div class="top"><span class="n">${esc(kind === 'model' ? it.label : it.name)}</span><span class="c">${money(it.cost)}</span></div>
+    <div class="b"><i style="width:${Math.max(it.cost / max * 100, .5)}%"></i></div></div>`).join('');
+  if (kind === 'folder') el.querySelectorAll('.row').forEach(r => r.onclick = () => { state.folder = state.folder === r.dataset.n ? null : r.dataset.n; load(); });
+}
+
+function renderChart(){
+  const tl = state.data.timeline, box = $('#chart');
+  const series = tl.series.filter(s => !state.hidden.has(s.name));
+  const W = box.clientWidth || 700, H = 200, pl = 40, pr = 4, pt = 6, pb = 22;
+  const n = tl.buckets.length;
+  if (!n || !tl.series.length) { box.innerHTML = '<div class="empty">No usage in this period</div><div class="tip" id="tip"></div>'; $('#legend').innerHTML = ''; return; }
+  const totals = tl.buckets.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
+  const max = Math.max(...totals, 0.01);
+  const step = niceStep(max / 3), top = Math.ceil(max / step) * step;
+  const iw = W - pl - pr, ih = H - pt - pb, bw = iw / n, gap = Math.min(4, bw * .3), barw = Math.max(bw - gap, 1);
+  const y = v => pt + ih - v / top * ih;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spend over time">`;
+  for (let v = 0; v <= top + 1e-9; v += step) svg += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="${v ? '2 3' : ''}"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${money(v)}</text>`;
+  const every = Math.ceil(n / Math.max(1, Math.floor(iw / 52)));
+  tl.buckets.forEach((b, i) => {
+    const x = pl + i * bw + gap / 2;
+    let acc = 0;
+    const segs = series.map(s => ({ s, v: s.values[i] })).filter(o => o.v > 0);
+    segs.forEach((o, j) => {
+      const y0 = y(acc), y1 = y(acc + o.v); acc += o.v;
+      const h = Math.max(y0 - y1, 0.5), isTop = j === segs.length - 1, r = isTop ? Math.min(3, barw / 2, h) : 0, g = j > 0 ? 1 : 0;
+      svg += isTop && r > 0
+        ? `<path d="M${x},${y1 + h - g} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + barw - r} Q${x + barw},${y1} ${x + barw},${y1 + r} V${y1 + h - g} Z" fill="${folderColor(o.s.name)}"/>`
+        : `<rect x="${x}" y="${y1}" width="${barw}" height="${Math.max(h - g, 0.5)}" fill="${folderColor(o.s.name)}"/>`;
+    });
+    if (i % every === 0) svg += `<text x="${x + barw / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(b.label)}</text>`;
+    svg += `<rect class="hit" data-i="${i}" x="${pl + i * bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent"/>`;
+  });
+  box.innerHTML = svg + '</svg><div class="tip" id="tip"></div>';
+  const tip = $('#tip');
+  box.querySelectorAll('.hit').forEach(h => {
+    h.onmousemove = ev => {
+      const i = +h.dataset.i, rect = box.getBoundingClientRect();
+      const rows = series.map(s => [s.name, s.values[i]]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+      tip.innerHTML = `<div class="t">${esc(tl.buckets[i].label)} · ${money(totals[i])}</div>` + (rows.length ? rows.map(([nme, v]) => `<div class="r"><span><i style="background:${folderColor(nme)}"></i>${esc(nme)}</span><b>${money(v)}</b></div>`).join('') : '<div class="sub">No usage</div>');
+      tip.style.display = 'block';
+      let left = ev.clientX - rect.left + 14; if (left + 190 > rect.width) left = ev.clientX - rect.left - 204;
+      tip.style.left = left + 'px'; tip.style.top = Math.max(0, ev.clientY - rect.top - 20) + 'px';
+      h.setAttribute('fill', 'color-mix(in srgb, var(--text) 5%, transparent)');
+    };
+    h.onmouseleave = () => { tip.style.display = 'none'; h.setAttribute('fill', 'transparent'); };
+  });
+  $('#legend').innerHTML = tl.series.map(s => `<span data-n="${esc(s.name)}" style="opacity:${state.hidden.has(s.name) ? .35 : 1}"><i style="background:${folderColor(s.name)}"></i>${esc(s.name)}</span>`).join('');
+  $('#legend').querySelectorAll('span').forEach(sp => sp.onclick = () => { const k = sp.dataset.n; state.hidden.has(k) ? state.hidden.delete(k) : state.hidden.add(k); renderChart(); });
+}
+function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+
+async function loadDetail(id, s, cell){
+  if (!cell || !s) return;
+  if (s.estimated) { cell.innerHTML = `<div class="sub">claude.ai chat · ${s.msgs} replies · estimated from the text in your export (about 4 characters per token).</div>`; return; }
+  const r = await fetch('/api/session?id=' + encodeURIComponent(id)); const d = await r.json();
+  const pts = d.points; if (!pts.length) { cell.innerHTML = '<div class="sub">No messages.</div>'; return; }
+  let acc = 0; const cum = pts.map(p => (acc += p[1]));
+  const W = Math.max(cell.clientWidth - 16, 200), H = 44, max = acc || 1;
+  const xs = i => i / Math.max(pts.length - 1, 1) * W;
+  const path = cum.map((v, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)},${(H - 3 - v / max * (H - 6)).toFixed(1)}`).join('');
+  const ctxMax = Math.max(...pts.map(p => p[2]));
+  const sub = pts.filter(p => p[4]).reduce((a, p) => a + p[1], 0);
+  const lastTs = pts[pts.length - 1][0], fmt = t => new Date(t * 1000).toLocaleString([], {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
+  cell.innerHTML = `<div class="facts">
+      <span><b>${ago(lastTs)}</b> ${s.runs ? 'last ' + (s.unit || 'run') : 'last used'}</span>
+      <span><b>${fmt(pts[0][0])}</b> ${s.runs ? 'first ' + (s.unit || 'run') : 'started'}</span>
+      <span><b>${money(acc)}</b> total, all time</span>
+      ${s.runs ? `<span><b>${money(acc / pts.length)}</b> per ${s.unit || 'run'}</span>` : `<span><b>${s.prompts ? money(s.cost / s.prompts) : '—'}</b> per prompt</span>`}
+      <span><b>${num(ctxMax)}</b> biggest context</span>
+      ${s.runs ? '' : `<span><b>${money(sub)}</b> in subagents</span>`}</div>
+    <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="var(--text-2)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+    <div class="sub">${s.runs ? `Running total over ${pts.length.toLocaleString()} ${s.unit || 'run'}s that day.` : `Running total cost over ${pts.length.toLocaleString()} calls. A steeper line means each message costs more as the chat grows.`}</div>`;
+}
+
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = await fetch('/api/import', { method: 'POST', body: await f.arrayBuffer() });
+  const d = await r.json();
+  if (!d.ok) alert('Import failed: ' + d.error);
+  e.target.value = ''; load();
+};
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => {
+  e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return;
+  const r = await fetch('/api/import', { method: 'POST', body: await f.arrayBuffer() }); const d = await r.json();
+  if (!d.ok) alert('Import failed: ' + d.error); load();
+});
+window.addEventListener('resize', () => state.data && state.more && renderChart());
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 30000);
+</script>
+</body>
+</html>

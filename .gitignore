@@ -1,0 +1,7 @@
+*.app
+*.zip
+.claude/
+.DS_Store
+__pycache__/
+data/
+remote_usage.py
